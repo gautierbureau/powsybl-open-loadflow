@@ -139,4 +139,48 @@ class GhostModeTest {
             assertEquals(AcSolverStatus.CONVERGED, new AcloadFlowEngine(context).run().getSolverStatus());
         }
     }
+
+    @Test
+    void variablesOnlyAccessorSeesTheVariablesBroughtBack() {
+        Network network = IeeeCdfNetworkFactory.create14();
+        LoadFlowParameters parameters = new LoadFlowParameters().setDistributedSlack(false);
+        AcLoadFlowParameters acParameters = OpenLoadFlowParameters.createAcParameters(network, parameters,
+                OpenLoadFlowParameters.create(parameters), new SparseMatrixFactory(),
+                new EvenShiloachGraphDecrementalConnectivityFactory<>(), false, false);
+        LfNetwork lfNetwork = Networks.load(network, acParameters.getNetworkParameters()).get(0);
+        try (AcLoadFlowContext context = new AcLoadFlowContext(lfNetwork, acParameters)) {
+            EquationSystem<AcVariableType, AcEquationType> equationSystem = context.getEquationSystem();
+            EquationSystemIndex<AcVariableType, AcEquationType> index = equationSystem.getIndex();
+            LfBus bus8 = lfNetwork.getBusById("VL8_0");
+            LfBranch branch78 = lfNetwork.getBranchById("L7-8-1");
+            // bus 8 is out of the system when the ghost mode starts: its variables have no row to keep
+            branch78.setDisabled(true);
+            bus8.setDisabled(true);
+            int rowCount = index.getRowCount();
+            index.setGhostMode(true);
+            assertEquals(rowCount, index.getSortedVariablesToFindOnly().size());
+
+            // brought back, as by an operator strategy: the variables only accessor is the first to read the index
+            branch78.setDisabled(false);
+            bus8.setDisabled(false);
+            List<Variable<AcVariableType>> variables = List.copyOf(index.getSortedVariablesToFindOnly());
+            assertEquals(rowCount + 2, variables.size());
+            Variable<AcVariableType> v8 = equationSystem.getVariable(bus8.getNum(), AcVariableType.BUS_V);
+            Variable<AcVariableType> phi8 = equationSystem.getVariable(bus8.getNum(), AcVariableType.BUS_PHI);
+            assertSame(v8, variables.get(v8.getRow()));
+            assertSame(phi8, variables.get(phi8.getRow()));
+            // the equation side, left for later, does not change the rows
+            assertEquals(variables, index.getSortedVariablesToFind());
+            assertEquals(rowCount + 2, index.getRowCount());
+            assertEquals(rowCount + 2, index.getColumnCount());
+
+            // isolated again, the variables have rows to keep: orphans, for both accessors
+            branch78.setDisabled(true);
+            bus8.setDisabled(true);
+            assertEquals(variables, index.getSortedVariablesToFindOnly());
+            assertEquals(variables, index.getSortedVariablesToFind());
+            assertTrue(index.isOrphan(v8));
+            assertEquals(2, index.getGhostColumns().length);
+        }
+    }
 }
