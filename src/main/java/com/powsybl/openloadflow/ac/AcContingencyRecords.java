@@ -369,9 +369,11 @@ public final class AcContingencyRecords {
                 buses.add(network.getBus(num));
             }
             network.getSynchronousNetworks().forEach(synchronousNetwork -> synchronousNetwork.setExcludedSlackBuses(buses));
-            // and is chosen at once, among buses none of which is disabled yet: the choice depends on the branches they have
-            network.getSynchronousNetworks().getFirst().getSlackBuses();
         }
+        // and is chosen at once, among buses none of which is disabled yet: the choice depends on the branches they have.
+        // Also when this contingency does not move it: the base state restored after one that does, simulated or only
+        // planned, leaves it to be chosen again, and the equations must have a slack bus before they are solved
+        network.updateSlackBusesAndReferenceBus();
         // in the order of DisabledNetwork.apply
         int[] v = disabledBranches.values();
         for (int i = disabledBranches.start(k); i < disabledBranches.end(k); i++) {
