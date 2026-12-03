@@ -8,6 +8,7 @@
 package com.powsybl.openloadflow.ac;
 
 import com.powsybl.loadflow.LoadFlowParameters;
+import com.powsybl.math.matrix.StaticPivotLuParameters;
 import com.powsybl.openloadflow.ac.equations.AcEquationSystemCreationParameters;
 import com.powsybl.openloadflow.ac.outerloop.AcOuterLoop;
 import com.powsybl.openloadflow.ac.solver.AcSolverFactory;
@@ -68,6 +69,8 @@ public class AcLoadFlowParameters extends AbstractLoadFlowParameters<AcLoadFlowP
 
     private AcJacobianLuDecomposition jacobianLuDecomposition = AcJacobianLuDecomposition.KLU;
 
+    private StaticPivotLuParameters staticPivotLuParameters = new StaticPivotLuParameters();
+
     private boolean voltageInitReport = true;
 
     public AcLoadFlowParameters() {
@@ -92,6 +95,7 @@ public class AcLoadFlowParameters extends AbstractLoadFlowParameters<AcLoadFlowP
         this.vectorized = other.vectorized;
         this.jacobianStructure = other.jacobianStructure;
         this.jacobianLuDecomposition = other.jacobianLuDecomposition;
+        this.staticPivotLuParameters = new StaticPivotLuParameters(other.staticPivotLuParameters);
         this.voltageInitReport = other.voltageInitReport;
     }
 
@@ -235,6 +239,15 @@ public class AcLoadFlowParameters extends AbstractLoadFlowParameters<AcLoadFlowP
         return this;
     }
 
+    public StaticPivotLuParameters getStaticPivotLuParameters() {
+        return staticPivotLuParameters;
+    }
+
+    public AcLoadFlowParameters setStaticPivotLuParameters(StaticPivotLuParameters staticPivotLuParameters) {
+        this.staticPivotLuParameters = Objects.requireNonNull(staticPivotLuParameters);
+        return this;
+    }
+
     public boolean isVoltageInitReport() {
         return voltageInitReport;
     }
@@ -266,6 +279,7 @@ public class AcLoadFlowParameters extends AbstractLoadFlowParameters<AcLoadFlowP
                 ", vectorized=" + vectorized +
                 ", jacobianStructure=" + jacobianStructure +
                 ", jacobianLuDecomposition=" + jacobianLuDecomposition +
+                ", staticPivotLuParameters=" + staticPivotLuParameters +
                 ", voltageInitReport=" + voltageInitReport +
                 ')';
     }

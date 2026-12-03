@@ -106,7 +106,9 @@ class OpenLoadFlowProviderTest {
                 "maxOuterLoopIterations=20, matrixFactory=DenseMatrixFactory, voltageInitializer=UniformValueVoltageInitializer, " +
                 "asymmetrical=false, slackDistributionFailureBehavior=FAIL, solverFactory=NewtonRaphsonFactory, detailedReport=false, " +
                 "voltageRemoteControlRobustMode=true, minRealisticVoltage=0.5, maxRealisticVoltage=2.0, minNominalVoltageRealisticVoltageCheck=0.0, " +
-                "fixVoltageTargets=false, vectorized=true, jacobianStructure=FIXED, jacobianLuDecomposition=KLU, voltageInitReport=true)",
+                "fixVoltageTargets=false, vectorized=true, jacobianStructure=FIXED, jacobianLuDecomposition=KLU, " +
+                "staticPivotLuParameters=StaticPivotLuParameters(engine=ROW_PAIRS, ordering=FEWEST_OPERATIONS, pivotDelays=true, maxDelayOrders=64, pivotEpsilon=1.0E-13, multiplierLimit=1.0E8), " +
+                "voltageInitReport=true)",
                      acParameters.toString());
     }
 
@@ -136,7 +138,7 @@ class OpenLoadFlowProviderTest {
     void specificParametersTest() {
         OpenLoadFlowProvider provider = new OpenLoadFlowProvider();
 
-        assertEquals(87, provider.getSpecificParameters().size());
+        assertEquals(93, provider.getSpecificParameters().size());
 
         LoadFlowParameters parameters = new LoadFlowParameters();
 
@@ -162,7 +164,7 @@ class OpenLoadFlowProviderTest {
         Map<String, String> map = provider.createMapFromSpecificParameters(parametersExt);
         // Null values are not serialized by the provider
         long nullValueCount = parametersExt.toMap().values().stream().filter(Objects::isNull).count();
-        assertEquals(87, map.size() + nullValueCount);
+        assertEquals(93, map.size() + nullValueCount);
         assertEquals(3, nullValueCount); // debugDir, outerLoopNames and networkCacheScope are nullable
         assertEquals(provider.getRawSpecificParameters().size(), map.size() + nullValueCount);
     }

@@ -21,7 +21,7 @@ import com.powsybl.math.matrix.LUDecomposition;
 import com.powsybl.math.matrix.MatrixFactory;
 import com.powsybl.math.matrix.SparseMatrix;
 import com.powsybl.math.matrix.SparseMatrixFactory;
-import com.powsybl.math.matrix.StaticLUDecomposition;
+import com.powsybl.math.matrix.StaticPivotLUDecomposition;
 import com.powsybl.openloadflow.OpenLoadFlowParameters;
 import com.powsybl.openloadflow.ac.equations.AcEquationType;
 import com.powsybl.openloadflow.ac.equations.AcVariableType;
@@ -170,8 +170,8 @@ class AcJacobianMatrixTest {
 
     @Test
     void sameSolutionsWithTheStaticLu() {
-        assumeTrue(StaticLUDecomposition.isAvailable(), "The native math library has no static LU");
-        runLoadFlow(IeeeCdfNetworkFactory.create300(), new SparseMatrixFactory(), AcJacobianLuDecomposition.STATIC_PIVOTS, context -> {
+        assumeTrue(StaticPivotLUDecomposition.isAvailable(), "The native math library has no static pivot LU");
+        runLoadFlow(IeeeCdfNetworkFactory.create300(), new SparseMatrixFactory(), AcJacobianLuDecomposition.STATIC_PIVOT, context -> {
             FixedJacobian<AcVariableType, AcEquationType> fixedJacobian = ((AcJacobianMatrix) context.getJacobianMatrix()).getFixedJacobian();
             assertTrue(fixedJacobian.isStaticLuEnabled());
             assertSameSolutions(context, false);

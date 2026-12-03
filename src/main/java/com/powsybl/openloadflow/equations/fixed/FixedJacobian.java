@@ -13,7 +13,8 @@ import com.powsybl.math.matrix.Matrix;
 import com.powsybl.math.matrix.MatrixException;
 import com.powsybl.math.matrix.MatrixFactory;
 import com.powsybl.math.matrix.SparseMatrix;
-import com.powsybl.math.matrix.StaticLUDecomposition;
+import com.powsybl.math.matrix.StaticPivotLUDecomposition;
+import com.powsybl.math.matrix.StaticPivotLuParameters;
 import com.powsybl.openloadflow.equations.EquationSystem;
 import com.powsybl.openloadflow.equations.Quantity;
 import org.slf4j.Logger;
@@ -65,33 +66,37 @@ public class FixedJacobian<V extends Enum<V> & Quantity, E extends Enum<E> & Qua
     private boolean freshPivots;
 
     private final boolean staticLuEnabled;
-    private StaticLUDecomposition staticLu;
+    private final StaticPivotLuParameters staticPivotLuParameters;
+    private StaticPivotLUDecomposition staticLu;
     /** True when the current factors are those of {@link #staticLu}, false when they are those of {@link #lu}. */
     private boolean staticFactors;
     private int staticFactorisationCount;
     private int staticFallbackCount;
 
     public FixedJacobian(EquationSystem<V, E> equationSystem, Placement<V, E> placement, MatrixFactory matrixFactory) {
-        this(equationSystem, placement, matrixFactory, false);
+        this(equationSystem, placement, matrixFactory, null);
     }
 
     /**
-     * @param staticLu true to factorise with the static-pivot LU of the native math library first, and with the LU
-     *                 decomposition of the matrix factory only when the static pivots are not good. Without a native
-     *                 math library that has it, only the LU decomposition of the matrix factory is used.
+     * @param staticPivotLuParameters the options of the static pivot LU of the native math library, to factorise with it
+     *                                first and with the LU decomposition of the matrix factory only when the static
+     *                                pivots are not good; null to factorise with the LU decomposition of the matrix
+     *                                factory only, as without a native math library that has it.
      */
     public FixedJacobian(EquationSystem<V, E> equationSystem, Placement<V, E> placement, MatrixFactory matrixFactory,
-                         boolean staticLu) {
+                         StaticPivotLuParameters staticPivotLuParameters) {
         this.fixed = new FixedEquationSystem<>(equationSystem, placement, FixedEquationSystem.Scope.ALL);
         this.matrixFactory = matrixFactory;
-        boolean available = staticLu && StaticLUDecomposition.isAvailable();
-        if (staticLu && !available) {
-            LOGGER.warn("The native math library has no static LU decomposition: the fixed Jacobian is factorised with KLU");
+        boolean requested = staticPivotLuParameters != null;
+        boolean available = requested && StaticPivotLUDecomposition.isAvailable();
+        if (requested && !available) {
+            LOGGER.warn("The native math library has no static pivot LU decomposition: the fixed Jacobian is factorised with KLU");
         }
         this.staticLuEnabled = available;
+        this.staticPivotLuParameters = available ? new StaticPivotLuParameters(staticPivotLuParameters) : null;
     }
 
-    /** True when the static-pivot LU factorises first. */
+    /** True when the static pivot LU factorises first. */
     public boolean isStaticLuEnabled() {
         return staticLuEnabled;
     }
@@ -153,7 +158,7 @@ public class FixedJacobian<V extends Enum<V> & Quantity, E extends Enum<E> & Qua
     /** Factorises with the static pivots; false when they were not good, and KLU has to factorise. */
     private boolean factorStatic(FixedStructure<V, E> structure) {
         if (staticLu == null) {
-            staticLu = new StaticLUDecomposition(structure.getColumnStart(), structure.getRowIndices());
+            staticLu = new StaticPivotLUDecomposition(structure.getColumnStart(), structure.getRowIndices(), staticPivotLuParameters);
             analysisCount++;
         }
         staticFactorisationCount++;

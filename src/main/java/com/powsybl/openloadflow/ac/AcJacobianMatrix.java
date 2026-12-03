@@ -9,6 +9,7 @@ package com.powsybl.openloadflow.ac;
 
 import com.powsybl.math.matrix.DenseMatrix;
 import com.powsybl.math.matrix.MatrixFactory;
+import com.powsybl.math.matrix.StaticPivotLuParameters;
 import com.powsybl.openloadflow.ac.equations.AcEquationType;
 import com.powsybl.openloadflow.ac.equations.AcPlacement;
 import com.powsybl.openloadflow.ac.equations.AcVariableType;
@@ -63,16 +64,21 @@ public class AcJacobianMatrix extends JacobianMatrix<AcVariableType, AcEquationT
 
     public AcJacobianMatrix(EquationSystem<AcVariableType, AcEquationType> equationSystem, MatrixFactory matrixFactory,
                             LfNetwork network, AcJacobianStructure structure) {
-        this(equationSystem, matrixFactory, network, structure, AcJacobianLuDecomposition.KLU);
+        this(equationSystem, matrixFactory, network, structure, AcJacobianLuDecomposition.KLU, new StaticPivotLuParameters());
     }
 
+    /**
+     * @param staticPivotLuParameters the options of the static pivot LU, used with {@link AcJacobianLuDecomposition#STATIC_PIVOT}
+     */
     public AcJacobianMatrix(EquationSystem<AcVariableType, AcEquationType> equationSystem, MatrixFactory matrixFactory,
-                            LfNetwork network, AcJacobianStructure structure, AcJacobianLuDecomposition luDecomposition) {
+                            LfNetwork network, AcJacobianStructure structure, AcJacobianLuDecomposition luDecomposition,
+                            StaticPivotLuParameters staticPivotLuParameters) {
         super(equationSystem, matrixFactory);
         this.network = Objects.requireNonNull(network);
+        Objects.requireNonNull(staticPivotLuParameters);
         fixedJacobian = Objects.requireNonNull(structure) == AcJacobianStructure.FIXED
                 ? new FixedJacobian<>(equationSystem, new AcPlacement(network), matrixFactory,
-                                      Objects.requireNonNull(luDecomposition) == AcJacobianLuDecomposition.STATIC_PIVOTS)
+                                      Objects.requireNonNull(luDecomposition) == AcJacobianLuDecomposition.STATIC_PIVOT ? staticPivotLuParameters : null)
                 : null;
         network.addListener(networkListener);
     }

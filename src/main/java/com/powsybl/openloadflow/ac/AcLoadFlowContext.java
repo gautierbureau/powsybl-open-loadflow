@@ -50,7 +50,8 @@ public class AcLoadFlowContext extends AbstractLoadFlowContext<AcVariableType, A
     public JacobianMatrix<AcVariableType, AcEquationType> getJacobianMatrix() {
         if (jacobianMatrix == null) {
             jacobianMatrix = new AcJacobianMatrix(getEquationSystem(), parameters.getMatrixFactory(), network,
-                                                  parameters.getJacobianStructure(), parameters.getJacobianLuDecomposition());
+                                                  parameters.getJacobianStructure(), parameters.getJacobianLuDecomposition(),
+                                                  parameters.getStaticPivotLuParameters());
         }
         return jacobianMatrix;
     }

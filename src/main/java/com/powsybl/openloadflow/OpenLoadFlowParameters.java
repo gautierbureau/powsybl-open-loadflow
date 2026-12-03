@@ -19,6 +19,7 @@ import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.math.matrix.MatrixFactory;
+import com.powsybl.math.matrix.StaticPivotLuParameters;
 import com.powsybl.openloadflow.ac.AcJacobianLuDecomposition;
 import com.powsybl.openloadflow.ac.AcJacobianStructure;
 import com.powsybl.openloadflow.ac.AcLoadFlowParameters;
@@ -283,6 +284,18 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
     public static final String AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME = "acJacobianLuDecomposition";
 
     public static final AcJacobianLuDecomposition AC_JACOBIAN_LU_DECOMPOSITION_DEFAULT_VALUE = AcJacobianLuDecomposition.KLU;
+
+    public static final String STATIC_PIVOT_LU_ENGINE_PARAM_NAME = "staticPivotLuEngine";
+
+    public static final String STATIC_PIVOT_LU_ORDERING_PARAM_NAME = "staticPivotLuOrdering";
+
+    public static final String STATIC_PIVOT_LU_PIVOT_DELAYS_PARAM_NAME = "staticPivotLuPivotDelays";
+
+    public static final String STATIC_PIVOT_LU_MAX_DELAY_ORDERS_PARAM_NAME = "staticPivotLuMaxDelayOrders";
+
+    public static final String STATIC_PIVOT_LU_PIVOT_EPSILON_PARAM_NAME = "staticPivotLuPivotEpsilon";
+
+    public static final String STATIC_PIVOT_LU_MULTIPLIER_LIMIT_PARAM_NAME = "staticPivotLuMultiplierLimit";
 
     public static final String MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME = "maxNewtonKrylovIterations";
 
@@ -592,8 +605,26 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
             "Structure the AC Jacobian matrix is solved on: FIXED (pattern analysed once) or INDEXED (matrix of the equation index, built again when the equations change)",
             AC_JACOBIAN_STRUCTURE_DEFAULT_VALUE.name(), getEnumPossibleValues(AcJacobianStructure.class), ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
         new Parameter(AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME, ParameterType.STRING,
-            "LU decomposition the fixed AC Jacobian matrix is factorised with: KLU, or STATIC_PIVOTS (static-pivot LU of the native math library, KLU when its pivots are not good)",
+            "LU decomposition the fixed AC Jacobian matrix is factorised with: KLU, or STATIC_PIVOT (static pivot LU of the native math library, KLU when its pivots are not good)",
             AC_JACOBIAN_LU_DECOMPOSITION_DEFAULT_VALUE.name(), getEnumPossibleValues(AcJacobianLuDecomposition.class), ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
+        new Parameter(STATIC_PIVOT_LU_ENGINE_PARAM_NAME, ParameterType.STRING,
+            "Static pivot LU: ROW_PAIRS (two rows and two pivot rows together) or ROWS (row by row), the same factors to the bit",
+            StaticPivotLuParameters.DEFAULT_ENGINE.name(), getEnumPossibleValues(StaticPivotLuParameters.Engine.class), ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
+        new Parameter(STATIC_PIVOT_LU_ORDERING_PARAM_NAME, ParameterType.STRING,
+            "Static pivot LU: elimination order, MINIMUM_FILL, AMD or FEWEST_OPERATIONS (the one of the two with fewer operations)",
+            StaticPivotLuParameters.DEFAULT_ORDERING.name(), getEnumPossibleValues(StaticPivotLuParameters.Ordering.class), ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
+        new Parameter(STATIC_PIVOT_LU_PIVOT_DELAYS_PARAM_NAME, ParameterType.BOOLEAN,
+            "Static pivot LU: the order learns to delay the pivots that cancel in it",
+            StaticPivotLuParameters.DEFAULT_PIVOT_DELAYS, ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
+        new Parameter(STATIC_PIVOT_LU_MAX_DELAY_ORDERS_PARAM_NAME, ParameterType.INTEGER,
+            "Static pivot LU: maximum number of orders the pivot delays build",
+            StaticPivotLuParameters.DEFAULT_MAX_DELAY_ORDERS, ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
+        new Parameter(STATIC_PIVOT_LU_PIVOT_EPSILON_PARAM_NAME, ParameterType.DOUBLE,
+            "Static pivot LU: a pivot below this in magnitude is clamped, and the factorisation done again with KLU",
+            StaticPivotLuParameters.DEFAULT_PIVOT_EPSILON, ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
+        new Parameter(STATIC_PIVOT_LU_MULTIPLIER_LIMIT_PARAM_NAME, ParameterType.DOUBLE,
+            "Static pivot LU: a multiplier past this has the factorisation done again with KLU",
+            StaticPivotLuParameters.DEFAULT_MULTIPLIER_LIMIT, ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
         new Parameter(MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME, ParameterType.INTEGER,
             "Newton-Krylov max number of iterations",
             NewtonKrylovParameters.DEFAULT_MAX_ITERATIONS, ParameterScope.FUNCTIONAL, NEWTON_KRYLOV_CATEGORY_KEY),
@@ -828,6 +859,18 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
     private AcJacobianStructure acJacobianStructure = AC_JACOBIAN_STRUCTURE_DEFAULT_VALUE;
 
     private AcJacobianLuDecomposition acJacobianLuDecomposition = AC_JACOBIAN_LU_DECOMPOSITION_DEFAULT_VALUE;
+
+    private StaticPivotLuParameters.Engine staticPivotLuEngine = StaticPivotLuParameters.DEFAULT_ENGINE;
+
+    private StaticPivotLuParameters.Ordering staticPivotLuOrdering = StaticPivotLuParameters.DEFAULT_ORDERING;
+
+    private boolean staticPivotLuPivotDelays = StaticPivotLuParameters.DEFAULT_PIVOT_DELAYS;
+
+    private int staticPivotLuMaxDelayOrders = StaticPivotLuParameters.DEFAULT_MAX_DELAY_ORDERS;
+
+    private double staticPivotLuPivotEpsilon = StaticPivotLuParameters.DEFAULT_PIVOT_EPSILON;
+
+    private double staticPivotLuMultiplierLimit = StaticPivotLuParameters.DEFAULT_MULTIPLIER_LIMIT;
 
     private int maxNewtonKrylovIterations = NewtonKrylovParameters.DEFAULT_MAX_ITERATIONS;
 
@@ -1534,6 +1577,80 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
         return this;
     }
 
+    public StaticPivotLuParameters.Engine getStaticPivotLuEngine() {
+        return staticPivotLuEngine;
+    }
+
+    public OpenLoadFlowParameters setStaticPivotLuEngine(StaticPivotLuParameters.Engine staticPivotLuEngine) {
+        this.staticPivotLuEngine = Objects.requireNonNull(staticPivotLuEngine);
+        return this;
+    }
+
+    public StaticPivotLuParameters.Ordering getStaticPivotLuOrdering() {
+        return staticPivotLuOrdering;
+    }
+
+    public OpenLoadFlowParameters setStaticPivotLuOrdering(StaticPivotLuParameters.Ordering staticPivotLuOrdering) {
+        this.staticPivotLuOrdering = Objects.requireNonNull(staticPivotLuOrdering);
+        return this;
+    }
+
+    public boolean isStaticPivotLuPivotDelays() {
+        return staticPivotLuPivotDelays;
+    }
+
+    public OpenLoadFlowParameters setStaticPivotLuPivotDelays(boolean staticPivotLuPivotDelays) {
+        this.staticPivotLuPivotDelays = staticPivotLuPivotDelays;
+        return this;
+    }
+
+    public int getStaticPivotLuMaxDelayOrders() {
+        return staticPivotLuMaxDelayOrders;
+    }
+
+    public OpenLoadFlowParameters setStaticPivotLuMaxDelayOrders(int staticPivotLuMaxDelayOrders) {
+        if (staticPivotLuMaxDelayOrders < 0) {
+            throw new IllegalArgumentException("Invalid value for parameter " + STATIC_PIVOT_LU_MAX_DELAY_ORDERS_PARAM_NAME + ": " + staticPivotLuMaxDelayOrders);
+        }
+        this.staticPivotLuMaxDelayOrders = staticPivotLuMaxDelayOrders;
+        return this;
+    }
+
+    public double getStaticPivotLuPivotEpsilon() {
+        return staticPivotLuPivotEpsilon;
+    }
+
+    public OpenLoadFlowParameters setStaticPivotLuPivotEpsilon(double staticPivotLuPivotEpsilon) {
+        if (!(staticPivotLuPivotEpsilon > 0)) {
+            throw new IllegalArgumentException("Invalid value for parameter " + STATIC_PIVOT_LU_PIVOT_EPSILON_PARAM_NAME + ": " + staticPivotLuPivotEpsilon);
+        }
+        this.staticPivotLuPivotEpsilon = staticPivotLuPivotEpsilon;
+        return this;
+    }
+
+    public double getStaticPivotLuMultiplierLimit() {
+        return staticPivotLuMultiplierLimit;
+    }
+
+    public OpenLoadFlowParameters setStaticPivotLuMultiplierLimit(double staticPivotLuMultiplierLimit) {
+        if (!(staticPivotLuMultiplierLimit > 1)) {
+            throw new IllegalArgumentException("Invalid value for parameter " + STATIC_PIVOT_LU_MULTIPLIER_LIMIT_PARAM_NAME + ": " + staticPivotLuMultiplierLimit);
+        }
+        this.staticPivotLuMultiplierLimit = staticPivotLuMultiplierLimit;
+        return this;
+    }
+
+    /** The options of the static pivot LU, from the parameters (not a property of its own: a new object each time). */
+    public StaticPivotLuParameters toStaticPivotLuParameters() {
+        return new StaticPivotLuParameters()
+                .setEngine(staticPivotLuEngine)
+                .setOrdering(staticPivotLuOrdering)
+                .setPivotDelays(staticPivotLuPivotDelays)
+                .setMaxDelayOrders(staticPivotLuMaxDelayOrders)
+                .setPivotEpsilon(staticPivotLuPivotEpsilon)
+                .setMultiplierLimit(staticPivotLuMultiplierLimit);
+    }
+
     public int getMaxNewtonKrylovIterations() {
         return maxNewtonKrylovIterations;
     }
@@ -1875,6 +1992,12 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
         config.getOptionalStringProperty(AC_SOLVER_TYPE_PARAM_NAME).ifPresent(this::setAcSolverType);
         config.getOptionalEnumProperty(AC_JACOBIAN_STRUCTURE_PARAM_NAME, AcJacobianStructure.class).ifPresent(this::setAcJacobianStructure);
         config.getOptionalEnumProperty(AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME, AcJacobianLuDecomposition.class).ifPresent(this::setAcJacobianLuDecomposition);
+        config.getOptionalEnumProperty(STATIC_PIVOT_LU_ENGINE_PARAM_NAME, StaticPivotLuParameters.Engine.class).ifPresent(this::setStaticPivotLuEngine);
+        config.getOptionalEnumProperty(STATIC_PIVOT_LU_ORDERING_PARAM_NAME, StaticPivotLuParameters.Ordering.class).ifPresent(this::setStaticPivotLuOrdering);
+        config.getOptionalBooleanProperty(STATIC_PIVOT_LU_PIVOT_DELAYS_PARAM_NAME).ifPresent(this::setStaticPivotLuPivotDelays);
+        config.getOptionalIntProperty(STATIC_PIVOT_LU_MAX_DELAY_ORDERS_PARAM_NAME).ifPresent(this::setStaticPivotLuMaxDelayOrders);
+        config.getOptionalDoubleProperty(STATIC_PIVOT_LU_PIVOT_EPSILON_PARAM_NAME).ifPresent(this::setStaticPivotLuPivotEpsilon);
+        config.getOptionalDoubleProperty(STATIC_PIVOT_LU_MULTIPLIER_LIMIT_PARAM_NAME).ifPresent(this::setStaticPivotLuMultiplierLimit);
         config.getOptionalIntProperty(MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME).ifPresent(this::setMaxNewtonKrylovIterations);
         config.getOptionalBooleanProperty(NEWTON_KRYLOV_LINE_SEARCH_PARAM_NAME).ifPresent(this::setNewtonKrylovLineSearch);
         config.getOptionalEnumProperty(REFERENCE_BUS_SELECTION_MODE_PARAM_NAME, ReferenceBusSelectionMode.class)
@@ -2043,6 +2166,18 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
                 .ifPresent(prop -> this.setAcJacobianStructure(AcJacobianStructure.valueOf(prop)));
         Optional.ofNullable(properties.get(AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME))
                 .ifPresent(prop -> this.setAcJacobianLuDecomposition(AcJacobianLuDecomposition.valueOf(prop)));
+        Optional.ofNullable(properties.get(STATIC_PIVOT_LU_ENGINE_PARAM_NAME))
+                .ifPresent(prop -> this.setStaticPivotLuEngine(StaticPivotLuParameters.Engine.valueOf(prop)));
+        Optional.ofNullable(properties.get(STATIC_PIVOT_LU_ORDERING_PARAM_NAME))
+                .ifPresent(prop -> this.setStaticPivotLuOrdering(StaticPivotLuParameters.Ordering.valueOf(prop)));
+        Optional.ofNullable(properties.get(STATIC_PIVOT_LU_PIVOT_DELAYS_PARAM_NAME))
+                .ifPresent(prop -> this.setStaticPivotLuPivotDelays(Boolean.parseBoolean(prop)));
+        Optional.ofNullable(properties.get(STATIC_PIVOT_LU_MAX_DELAY_ORDERS_PARAM_NAME))
+                .ifPresent(prop -> this.setStaticPivotLuMaxDelayOrders(Integer.parseInt(prop)));
+        Optional.ofNullable(properties.get(STATIC_PIVOT_LU_PIVOT_EPSILON_PARAM_NAME))
+                .ifPresent(prop -> this.setStaticPivotLuPivotEpsilon(Double.parseDouble(prop)));
+        Optional.ofNullable(properties.get(STATIC_PIVOT_LU_MULTIPLIER_LIMIT_PARAM_NAME))
+                .ifPresent(prop -> this.setStaticPivotLuMultiplierLimit(Double.parseDouble(prop)));
         Optional.ofNullable(properties.get(MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME))
                 .ifPresent(prop -> this.setMaxNewtonKrylovIterations(Integer.parseInt(prop)));
         Optional.ofNullable(properties.get(NEWTON_KRYLOV_LINE_SEARCH_PARAM_NAME))
@@ -2160,6 +2295,12 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
         map.put(AC_SOLVER_TYPE_PARAM_NAME, acSolverType);
         map.put(AC_JACOBIAN_STRUCTURE_PARAM_NAME, acJacobianStructure);
         map.put(AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME, acJacobianLuDecomposition);
+        map.put(STATIC_PIVOT_LU_ENGINE_PARAM_NAME, staticPivotLuEngine);
+        map.put(STATIC_PIVOT_LU_ORDERING_PARAM_NAME, staticPivotLuOrdering);
+        map.put(STATIC_PIVOT_LU_PIVOT_DELAYS_PARAM_NAME, staticPivotLuPivotDelays);
+        map.put(STATIC_PIVOT_LU_MAX_DELAY_ORDERS_PARAM_NAME, staticPivotLuMaxDelayOrders);
+        map.put(STATIC_PIVOT_LU_PIVOT_EPSILON_PARAM_NAME, staticPivotLuPivotEpsilon);
+        map.put(STATIC_PIVOT_LU_MULTIPLIER_LIMIT_PARAM_NAME, staticPivotLuMultiplierLimit);
         map.put(MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME, maxNewtonKrylovIterations);
         map.put(NEWTON_KRYLOV_LINE_SEARCH_PARAM_NAME, newtonKrylovLineSearch);
         map.put(REFERENCE_BUS_SELECTION_MODE_PARAM_NAME, referenceBusSelectionMode);
@@ -2411,6 +2552,7 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
                 .setFixVoltageTargets(parametersExt.isFixVoltageTargets())
                 .setJacobianStructure(parametersExt.getAcJacobianStructure())
                 .setJacobianLuDecomposition(parametersExt.getAcJacobianLuDecomposition())
+                .setStaticPivotLuParameters(parametersExt.toStaticPivotLuParameters())
                 .setVoltageRemoteControlRobustMode(parametersExt.isVoltageRemoteControlRobustMode())
                 .setMinRealisticVoltage(parametersExt.minRealisticVoltage)
                 .setMaxRealisticVoltage(parametersExt.maxRealisticVoltage)
@@ -2597,6 +2739,7 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
                 extension1.getAcSolverType().equals(extension2.getAcSolverType()) &&
                 extension1.getAcJacobianStructure() == extension2.getAcJacobianStructure() &&
                 extension1.getAcJacobianLuDecomposition() == extension2.getAcJacobianLuDecomposition() &&
+                extension1.toStaticPivotLuParameters().equals(extension2.toStaticPivotLuParameters()) &&
                 extension1.getMaxNewtonKrylovIterations() == extension2.getMaxNewtonKrylovIterations() &&
                 extension1.isNewtonKrylovLineSearch() == extension2.isNewtonKrylovLineSearch() &&
                 extension1.getReferenceBusSelectionMode() == extension2.getReferenceBusSelectionMode() &&
@@ -2688,6 +2831,12 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
                 .setAcSolverType(extension.getAcSolverType())
                 .setAcJacobianStructure(extension.getAcJacobianStructure())
                 .setAcJacobianLuDecomposition(extension.getAcJacobianLuDecomposition())
+                .setStaticPivotLuEngine(extension.getStaticPivotLuEngine())
+                .setStaticPivotLuOrdering(extension.getStaticPivotLuOrdering())
+                .setStaticPivotLuPivotDelays(extension.isStaticPivotLuPivotDelays())
+                .setStaticPivotLuMaxDelayOrders(extension.getStaticPivotLuMaxDelayOrders())
+                .setStaticPivotLuPivotEpsilon(extension.getStaticPivotLuPivotEpsilon())
+                .setStaticPivotLuMultiplierLimit(extension.getStaticPivotLuMultiplierLimit())
                 .setMaxNewtonKrylovIterations(extension.getMaxNewtonKrylovIterations())
                 .setNewtonKrylovLineSearch(extension.isNewtonKrylovLineSearch())
                 .setSimulateAutomationSystems(extension.isSimulateAutomationSystems())

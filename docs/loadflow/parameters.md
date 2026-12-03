@@ -719,9 +719,27 @@ The two structures give the same results to the solver's precision, not to the l
 #### acJacobianLuDecomposition
 The LU decomposition the AC Jacobian matrix is factorised with when `acJacobianStructure` is `FIXED`. It can be one of:
 - `KLU`: the LU decomposition of the matrix factory (KLU with the sparse matrices), refactorised on the pivots of the previous factorisation;
-- `STATIC_PIVOTS`: the static-pivot LU of the native math library. Its order and fill are computed once for the structure, then each factorisation runs a list of operations with the pivots on the diagonal. A factorisation whose pivots are too small or whose multipliers are too large is done again with KLU. It needs a powsybl-math-native that has it; without it, `KLU` is used and a warning is logged.
+- `STATIC_PIVOT`: the static pivot LU of the native math library. Its order and fill are computed once for the structure, then each factorisation runs a list of operations with the pivots on the diagonal. The order learns to delay the pivots that cancel in it, such as those of zero-impedance couplers. A factorisation whose pivots are too small or whose multipliers are too large is done again with KLU. It needs a powsybl-math-native that has it; without it, `KLU` is used and a warning is logged. Its options are the `staticPivotLu` parameters below.
 
 The default value is `KLU`.
+
+#### staticPivotLuEngine
+How the static pivot LU eliminates the rows: `ROW_PAIRS` eliminates two rows with the same columns (the two variables of a bus) together, and takes two pivot rows with the same upper columns together; `ROWS` eliminates row by row. Both give the same factors to the bit. The default value is `ROW_PAIRS`.
+
+#### staticPivotLuOrdering
+The elimination order of the static pivot LU, computed once for the structure: `MINIMUM_FILL` (Tinney's greedy minimum fill), `AMD` (approximate minimum degree), or `FEWEST_OPERATIONS`, the one of the two whose factorisation has fewer operations. The default value is `FEWEST_OPERATIONS`.
+
+#### staticPivotLuPivotDelays
+Whether the order of the static pivot LU learns to delay each pivot that cancels in it after the row that gives it back a value, and factorises again on the delayed order. The default value is `true`.
+
+#### staticPivotLuMaxDelayOrders
+The maximum number of orders the pivot delays of the static pivot LU build for a structure. The default value is `64`.
+
+#### staticPivotLuPivotEpsilon
+A pivot of the static pivot LU below this in magnitude is replaced by plus or minus this value, and the factorisation is done again with KLU. The default value is `1E-13`.
+
+#### staticPivotLuMultiplierLimit
+A multiplier of the static pivot LU larger than this in magnitude has the factorisation done again with KLU; a pivot below its inverse times the largest value of its row and column is delayed. The default value is `1E8`.
 
 ### TransformerVoltageControl
 (param-lf-generator-voltage-control-min-nominal-voltage)=
