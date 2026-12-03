@@ -63,10 +63,16 @@ public class AcJacobianMatrix extends JacobianMatrix<AcVariableType, AcEquationT
 
     public AcJacobianMatrix(EquationSystem<AcVariableType, AcEquationType> equationSystem, MatrixFactory matrixFactory,
                             LfNetwork network, AcJacobianStructure structure) {
+        this(equationSystem, matrixFactory, network, structure, AcJacobianLuDecomposition.KLU);
+    }
+
+    public AcJacobianMatrix(EquationSystem<AcVariableType, AcEquationType> equationSystem, MatrixFactory matrixFactory,
+                            LfNetwork network, AcJacobianStructure structure, AcJacobianLuDecomposition luDecomposition) {
         super(equationSystem, matrixFactory);
         this.network = Objects.requireNonNull(network);
         fixedJacobian = Objects.requireNonNull(structure) == AcJacobianStructure.FIXED
-                ? new FixedJacobian<>(equationSystem, new AcPlacement(network), matrixFactory)
+                ? new FixedJacobian<>(equationSystem, new AcPlacement(network), matrixFactory,
+                                      Objects.requireNonNull(luDecomposition) == AcJacobianLuDecomposition.STATIC_PIVOTS)
                 : null;
         network.addListener(networkListener);
     }

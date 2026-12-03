@@ -716,6 +716,13 @@ The structure the AC Jacobian matrix is solved on, by the `NEWTON_RAPHSON` solve
 
 The two structures give the same results to the solver's precision, not to the last bit. The default value is `FIXED`.
 
+#### acJacobianLuDecomposition
+The LU decomposition the AC Jacobian matrix is factorised with when `acJacobianStructure` is `FIXED`. It can be one of:
+- `KLU`: the LU decomposition of the matrix factory (KLU with the sparse matrices), refactorised on the pivots of the previous factorisation;
+- `STATIC_PIVOTS`: the static-pivot LU of the native math library. Its order and fill are computed once for the structure, then each factorisation runs a list of operations with the pivots on the diagonal. A factorisation whose pivots are too small or whose multipliers are too large is done again with KLU. It needs a powsybl-math-native that has it; without it, `KLU` is used and a warning is logged.
+
+The default value is `KLU`.
+
 ### TransformerVoltageControl
 (param-lf-generator-voltage-control-min-nominal-voltage)=
 #### generatorVoltageControlMinNominalVoltage

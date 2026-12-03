@@ -66,6 +66,8 @@ public class AcLoadFlowParameters extends AbstractLoadFlowParameters<AcLoadFlowP
 
     private AcJacobianStructure jacobianStructure = AcJacobianStructure.FIXED;
 
+    private AcJacobianLuDecomposition jacobianLuDecomposition = AcJacobianLuDecomposition.KLU;
+
     private boolean voltageInitReport = true;
 
     public AcLoadFlowParameters() {
@@ -89,6 +91,7 @@ public class AcLoadFlowParameters extends AbstractLoadFlowParameters<AcLoadFlowP
         this.fixVoltageTargets = other.fixVoltageTargets;
         this.vectorized = other.vectorized;
         this.jacobianStructure = other.jacobianStructure;
+        this.jacobianLuDecomposition = other.jacobianLuDecomposition;
         this.voltageInitReport = other.voltageInitReport;
     }
 
@@ -223,6 +226,15 @@ public class AcLoadFlowParameters extends AbstractLoadFlowParameters<AcLoadFlowP
         return this;
     }
 
+    public AcJacobianLuDecomposition getJacobianLuDecomposition() {
+        return jacobianLuDecomposition;
+    }
+
+    public AcLoadFlowParameters setJacobianLuDecomposition(AcJacobianLuDecomposition jacobianLuDecomposition) {
+        this.jacobianLuDecomposition = Objects.requireNonNull(jacobianLuDecomposition);
+        return this;
+    }
+
     public boolean isVoltageInitReport() {
         return voltageInitReport;
     }
@@ -253,6 +265,7 @@ public class AcLoadFlowParameters extends AbstractLoadFlowParameters<AcLoadFlowP
                 ", fixVoltageTargets=" + fixVoltageTargets +
                 ", vectorized=" + vectorized +
                 ", jacobianStructure=" + jacobianStructure +
+                ", jacobianLuDecomposition=" + jacobianLuDecomposition +
                 ", voltageInitReport=" + voltageInitReport +
                 ')';
     }

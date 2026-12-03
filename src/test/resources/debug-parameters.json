@@ -84,6 +84,7 @@
         "simulateAutomationSystems" : false,
         "acSolverType" : "NEWTON_RAPHSON",
         "acJacobianStructure" : "FIXED",
+        "acJacobianLuDecomposition" : "KLU",
         "maxNewtonKrylovIterations" : 100,
         "newtonKrylovLineSearch" : false,
         "referenceBusSelectionMode" : "FIRST_SLACK",

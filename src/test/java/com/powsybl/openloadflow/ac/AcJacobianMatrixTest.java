@@ -48,6 +48,7 @@ import java.util.Random;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -77,9 +78,16 @@ class AcJacobianMatrixTest {
 
     /** Runs a load flow, then hands over its context: the state is the solution, some buses have reached a limit. */
     private static void runLoadFlow(Network network, MatrixFactory matrixFactory, Consumer<AcLoadFlowContext> afterwards) {
+        runLoadFlow(network, matrixFactory, AcJacobianLuDecomposition.KLU, afterwards);
+    }
+
+    private static void runLoadFlow(Network network, MatrixFactory matrixFactory, AcJacobianLuDecomposition luDecomposition,
+                                    Consumer<AcLoadFlowContext> afterwards) {
         LoadFlowParameters parameters = new LoadFlowParameters();
+        OpenLoadFlowParameters parametersExt = OpenLoadFlowParameters.create(parameters)
+                .setAcJacobianLuDecomposition(luDecomposition);
         AcLoadFlowParameters acParameters = OpenLoadFlowParameters.createAcParameters(network, parameters,
-                OpenLoadFlowParameters.create(parameters), matrixFactory, new EvenShiloachGraphDecrementalConnectivityFactory<>(), false, false);
+                parametersExt, matrixFactory, new EvenShiloachGraphDecrementalConnectivityFactory<>(), false, false);
         LfNetwork lfNetwork = Networks.load(network, acParameters.getNetworkParameters()).get(0);
         long voltageControllerBusCount = countVoltageControllerBuses(lfNetwork);
         try (AcLoadFlowContext context = new AcLoadFlowContext(lfNetwork, acParameters)) {
@@ -88,6 +96,15 @@ class AcJacobianMatrixTest {
             assertTrue(countVoltageControllerBuses(lfNetwork) < voltageControllerBusCount);
             afterwards.accept(context);
         }
+    }
+
+    @Test
+    void kluByDefault() {
+        runLoadFlow(IeeeCdfNetworkFactory.create118(), new SparseMatrixFactory(), context -> {
+            FixedJacobian<AcVariableType, AcEquationType> fixedJacobian = ((AcJacobianMatrix) context.getJacobianMatrix()).getFixedJacobian();
+            assertFalse(fixedJacobian.isStaticLuEnabled());
+            assertEquals(0, fixedJacobian.getStaticFactorisationCount());
+        });
     }
 
     @Test
@@ -154,22 +171,14 @@ class AcJacobianMatrixTest {
     @Test
     void sameSolutionsWithTheStaticLu() {
         assumeTrue(StaticLUDecomposition.isAvailable(), "The native math library has no static LU");
-        String previous = System.setProperty(FixedJacobian.STATIC_LU_PROPERTY, "true");
-        try {
-            runLoadFlow(IeeeCdfNetworkFactory.create300(), new SparseMatrixFactory(), context -> {
-                FixedJacobian<AcVariableType, AcEquationType> fixedJacobian = ((AcJacobianMatrix) context.getJacobianMatrix()).getFixedJacobian();
-                assertSameSolutions(context, false);
-                assertSameSolutions(context, true);
-                assertTrue(fixedJacobian.getStaticFactorisationCount() > 0);
-                assertEquals(0, fixedJacobian.getStaticFallbackCount());
-            });
-        } finally {
-            if (previous == null) {
-                System.clearProperty(FixedJacobian.STATIC_LU_PROPERTY);
-            } else {
-                System.setProperty(FixedJacobian.STATIC_LU_PROPERTY, previous);
-            }
-        }
+        runLoadFlow(IeeeCdfNetworkFactory.create300(), new SparseMatrixFactory(), AcJacobianLuDecomposition.STATIC_PIVOTS, context -> {
+            FixedJacobian<AcVariableType, AcEquationType> fixedJacobian = ((AcJacobianMatrix) context.getJacobianMatrix()).getFixedJacobian();
+            assertTrue(fixedJacobian.isStaticLuEnabled());
+            assertSameSolutions(context, false);
+            assertSameSolutions(context, true);
+            assertTrue(fixedJacobian.getStaticFactorisationCount() > 0);
+            assertEquals(0, fixedJacobian.getStaticFallbackCount());
+        });
     }
 
     /** Runs a security analysis on the loss of each given line, and returns how many matrices it created. */

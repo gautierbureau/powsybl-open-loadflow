@@ -16,6 +16,8 @@ import com.powsybl.math.matrix.SparseMatrix;
 import com.powsybl.math.matrix.StaticLUDecomposition;
 import com.powsybl.openloadflow.equations.EquationSystem;
 import com.powsybl.openloadflow.equations.Quantity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -35,14 +37,10 @@ import java.nio.DoubleBuffer;
  */
 public class FixedJacobian<V extends Enum<V> & Quantity, E extends Enum<E> & Quantity> implements AutoCloseable {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(FixedJacobian.class);
+
     /** Right-hand sides are moved to the slots, solved together and moved back by groups of at most this many values. */
     private static final int GROUP_VALUE_COUNT = 1 << 20;
-
-    /**
-     * Factorises with the static-pivot LU of the native math library first, when it has one, and with KLU only when
-     * the static pivots are not good, when this system property is true. An experiment: off by default.
-     */
-    public static final String STATIC_LU_PROPERTY = "olf.fixedJacobian.staticLu";
 
     private final FixedEquationSystem<V, E> fixed;
     private final MatrixFactory matrixFactory;
@@ -74,9 +72,28 @@ public class FixedJacobian<V extends Enum<V> & Quantity, E extends Enum<E> & Qua
     private int staticFallbackCount;
 
     public FixedJacobian(EquationSystem<V, E> equationSystem, Placement<V, E> placement, MatrixFactory matrixFactory) {
+        this(equationSystem, placement, matrixFactory, false);
+    }
+
+    /**
+     * @param staticLu true to factorise with the static-pivot LU of the native math library first, and with the LU
+     *                 decomposition of the matrix factory only when the static pivots are not good. Without a native
+     *                 math library that has it, only the LU decomposition of the matrix factory is used.
+     */
+    public FixedJacobian(EquationSystem<V, E> equationSystem, Placement<V, E> placement, MatrixFactory matrixFactory,
+                         boolean staticLu) {
         this.fixed = new FixedEquationSystem<>(equationSystem, placement, FixedEquationSystem.Scope.ALL);
         this.matrixFactory = matrixFactory;
-        this.staticLuEnabled = Boolean.getBoolean(STATIC_LU_PROPERTY) && StaticLUDecomposition.isAvailable();
+        boolean available = staticLu && StaticLUDecomposition.isAvailable();
+        if (staticLu && !available) {
+            LOGGER.warn("The native math library has no static LU decomposition: the fixed Jacobian is factorised with KLU");
+        }
+        this.staticLuEnabled = available;
+    }
+
+    /** True when the static-pivot LU factorises first. */
+    public boolean isStaticLuEnabled() {
+        return staticLuEnabled;
     }
 
     /** The fixed view of the equation system the matrix is filled from. */

@@ -19,6 +19,7 @@ import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.math.matrix.MatrixFactory;
+import com.powsybl.openloadflow.ac.AcJacobianLuDecomposition;
 import com.powsybl.openloadflow.ac.AcJacobianStructure;
 import com.powsybl.openloadflow.ac.AcLoadFlowParameters;
 import com.powsybl.openloadflow.ac.VoltageMagnitudeInitializer;
@@ -278,6 +279,10 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
     public static final String AC_JACOBIAN_STRUCTURE_PARAM_NAME = "acJacobianStructure";
 
     public static final AcJacobianStructure AC_JACOBIAN_STRUCTURE_DEFAULT_VALUE = AcJacobianStructure.FIXED;
+
+    public static final String AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME = "acJacobianLuDecomposition";
+
+    public static final AcJacobianLuDecomposition AC_JACOBIAN_LU_DECOMPOSITION_DEFAULT_VALUE = AcJacobianLuDecomposition.KLU;
 
     public static final String MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME = "maxNewtonKrylovIterations";
 
@@ -586,6 +591,9 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
         new Parameter(AC_JACOBIAN_STRUCTURE_PARAM_NAME, ParameterType.STRING,
             "Structure the AC Jacobian matrix is solved on: FIXED (pattern analysed once) or INDEXED (matrix of the equation index, built again when the equations change)",
             AC_JACOBIAN_STRUCTURE_DEFAULT_VALUE.name(), getEnumPossibleValues(AcJacobianStructure.class), ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
+        new Parameter(AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME, ParameterType.STRING,
+            "LU decomposition the fixed AC Jacobian matrix is factorised with: KLU, or STATIC_PIVOTS (static-pivot LU of the native math library, KLU when its pivots are not good)",
+            AC_JACOBIAN_LU_DECOMPOSITION_DEFAULT_VALUE.name(), getEnumPossibleValues(AcJacobianLuDecomposition.class), ParameterScope.TECHNICAL, SOLVER_CATEGORY_KEY),
         new Parameter(MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME, ParameterType.INTEGER,
             "Newton-Krylov max number of iterations",
             NewtonKrylovParameters.DEFAULT_MAX_ITERATIONS, ParameterScope.FUNCTIONAL, NEWTON_KRYLOV_CATEGORY_KEY),
@@ -818,6 +826,8 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
     private String acSolverType = NewtonRaphsonFactory.NAME;
 
     private AcJacobianStructure acJacobianStructure = AC_JACOBIAN_STRUCTURE_DEFAULT_VALUE;
+
+    private AcJacobianLuDecomposition acJacobianLuDecomposition = AC_JACOBIAN_LU_DECOMPOSITION_DEFAULT_VALUE;
 
     private int maxNewtonKrylovIterations = NewtonKrylovParameters.DEFAULT_MAX_ITERATIONS;
 
@@ -1515,6 +1525,15 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
         return this;
     }
 
+    public AcJacobianLuDecomposition getAcJacobianLuDecomposition() {
+        return acJacobianLuDecomposition;
+    }
+
+    public OpenLoadFlowParameters setAcJacobianLuDecomposition(AcJacobianLuDecomposition acJacobianLuDecomposition) {
+        this.acJacobianLuDecomposition = Objects.requireNonNull(acJacobianLuDecomposition);
+        return this;
+    }
+
     public int getMaxNewtonKrylovIterations() {
         return maxNewtonKrylovIterations;
     }
@@ -1855,6 +1874,7 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
         config.getOptionalBooleanProperty(SIMULATE_AUTOMATION_SYSTEMS_PARAM_NAME).ifPresent(this::setSimulateAutomationSystems);
         config.getOptionalStringProperty(AC_SOLVER_TYPE_PARAM_NAME).ifPresent(this::setAcSolverType);
         config.getOptionalEnumProperty(AC_JACOBIAN_STRUCTURE_PARAM_NAME, AcJacobianStructure.class).ifPresent(this::setAcJacobianStructure);
+        config.getOptionalEnumProperty(AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME, AcJacobianLuDecomposition.class).ifPresent(this::setAcJacobianLuDecomposition);
         config.getOptionalIntProperty(MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME).ifPresent(this::setMaxNewtonKrylovIterations);
         config.getOptionalBooleanProperty(NEWTON_KRYLOV_LINE_SEARCH_PARAM_NAME).ifPresent(this::setNewtonKrylovLineSearch);
         config.getOptionalEnumProperty(REFERENCE_BUS_SELECTION_MODE_PARAM_NAME, ReferenceBusSelectionMode.class)
@@ -2021,6 +2041,8 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
                 .ifPresent(this::setAcSolverType);
         Optional.ofNullable(properties.get(AC_JACOBIAN_STRUCTURE_PARAM_NAME))
                 .ifPresent(prop -> this.setAcJacobianStructure(AcJacobianStructure.valueOf(prop)));
+        Optional.ofNullable(properties.get(AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME))
+                .ifPresent(prop -> this.setAcJacobianLuDecomposition(AcJacobianLuDecomposition.valueOf(prop)));
         Optional.ofNullable(properties.get(MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME))
                 .ifPresent(prop -> this.setMaxNewtonKrylovIterations(Integer.parseInt(prop)));
         Optional.ofNullable(properties.get(NEWTON_KRYLOV_LINE_SEARCH_PARAM_NAME))
@@ -2137,6 +2159,7 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
         map.put(SIMULATE_AUTOMATION_SYSTEMS_PARAM_NAME, simulateAutomationSystems);
         map.put(AC_SOLVER_TYPE_PARAM_NAME, acSolverType);
         map.put(AC_JACOBIAN_STRUCTURE_PARAM_NAME, acJacobianStructure);
+        map.put(AC_JACOBIAN_LU_DECOMPOSITION_PARAM_NAME, acJacobianLuDecomposition);
         map.put(MAX_NEWTON_KRYLOV_ITERATIONS_PARAM_NAME, maxNewtonKrylovIterations);
         map.put(NEWTON_KRYLOV_LINE_SEARCH_PARAM_NAME, newtonKrylovLineSearch);
         map.put(REFERENCE_BUS_SELECTION_MODE_PARAM_NAME, referenceBusSelectionMode);
@@ -2387,6 +2410,7 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
                 .setSolverFactory(solverFactory, parameters)
                 .setFixVoltageTargets(parametersExt.isFixVoltageTargets())
                 .setJacobianStructure(parametersExt.getAcJacobianStructure())
+                .setJacobianLuDecomposition(parametersExt.getAcJacobianLuDecomposition())
                 .setVoltageRemoteControlRobustMode(parametersExt.isVoltageRemoteControlRobustMode())
                 .setMinRealisticVoltage(parametersExt.minRealisticVoltage)
                 .setMaxRealisticVoltage(parametersExt.maxRealisticVoltage)
@@ -2572,6 +2596,7 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
                 extension1.isSimulateAutomationSystems() == extension2.isSimulateAutomationSystems() &&
                 extension1.getAcSolverType().equals(extension2.getAcSolverType()) &&
                 extension1.getAcJacobianStructure() == extension2.getAcJacobianStructure() &&
+                extension1.getAcJacobianLuDecomposition() == extension2.getAcJacobianLuDecomposition() &&
                 extension1.getMaxNewtonKrylovIterations() == extension2.getMaxNewtonKrylovIterations() &&
                 extension1.isNewtonKrylovLineSearch() == extension2.isNewtonKrylovLineSearch() &&
                 extension1.getReferenceBusSelectionMode() == extension2.getReferenceBusSelectionMode() &&
@@ -2662,6 +2687,7 @@ public class OpenLoadFlowParameters extends AbstractExtension<LoadFlowParameters
                 .setDcApproximationType(extension.getDcApproximationType())
                 .setAcSolverType(extension.getAcSolverType())
                 .setAcJacobianStructure(extension.getAcJacobianStructure())
+                .setAcJacobianLuDecomposition(extension.getAcJacobianLuDecomposition())
                 .setMaxNewtonKrylovIterations(extension.getMaxNewtonKrylovIterations())
                 .setNewtonKrylovLineSearch(extension.isNewtonKrylovLineSearch())
                 .setSimulateAutomationSystems(extension.isSimulateAutomationSystems())
